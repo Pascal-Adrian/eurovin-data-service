@@ -9,7 +9,9 @@ HealthRouter = APIRouter(prefix="/health", tags=["Health"])
 
 
 @HealthRouter.get(path="", response_model=HealthResponse)
-async def health_check(db=Depends(get_db), async_db: AsyncSession = Depends(get_async_db)):
+async def health_check(
+    db=Depends(get_db), async_db: AsyncSession = Depends(get_async_db)
+):
     try:
         result = db.execute(text("SELECT 1"))
         sync_ok = result.scalar() == 1

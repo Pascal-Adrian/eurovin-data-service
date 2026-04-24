@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     pg_database: str
     pg_user: str
     pg_password: str
+    jwt_secret: str
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
 
     model_config = SettingsConfigDict(env_file=".env")
 

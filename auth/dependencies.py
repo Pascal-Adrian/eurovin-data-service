@@ -72,3 +72,6 @@ def require_roles(*roles: UserRole):
         return user
 
     return dependency
+
+
+require_admin = require_roles(UserRole.admin)

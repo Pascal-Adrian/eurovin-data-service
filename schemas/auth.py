@@ -4,7 +4,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=64)
-    confirm_password: str
+    confirm_password: str = Field(exclude=True)
 
     @field_validator("password")
     @classmethod
@@ -27,6 +27,14 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
 
 
 class TokenResponse(BaseModel):

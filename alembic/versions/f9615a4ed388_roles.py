@@ -40,14 +40,20 @@ def upgrade() -> None:
     op.execute(
         sa.text(
             """
-            INSERT INTO users (id, email, password_hash, role, created_at, updated_at)
-            VALUES (:id, :email, :password_hash, 'admin', now(), now())
-            ON CONFLICT (email) DO UPDATE SET role = 'admin'
+            INSERT INTO users (id, email, password_hash, role, email_verified_at, created_at, updated_at)
+            VALUES (:id, :email, :password_hash, 'admin', now(), now(), now())
+            ON CONFLICT (email) DO UPDATE SET role = 'admin', email_verified_at = COALESCE(users.email_verified_at, now())
             """
         ).bindparams(
             id=uuid7(),
             email=settings.default_admin_email,
             password_hash=settings.default_admin_password_hash,
+        )
+    )
+
+    op.execute(
+        sa.text(
+            "UPDATE users SET email_verified_at = now() WHERE email_verified_at IS NULL AND role = 'admin'"
         )
     )
 

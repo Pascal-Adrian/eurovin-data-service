@@ -17,7 +17,7 @@ class User(Base):
     email = Column(String(255), unique=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     role = Column(
-        Enum(UserRole), nullable=False, default=UserRole.user, name="userrole"
+        Enum(UserRole, name="userrole"), nullable=False, default=UserRole.user
     )
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

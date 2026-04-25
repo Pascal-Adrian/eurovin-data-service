@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uuid6 import UUID
 
 from db import get_async_db
-from auth.models import User
+from auth.models import User, UserRole
 from redis_client import redis_client
 from settings import get_settings
 
@@ -61,3 +61,14 @@ async def require_verified_user(user: User = Depends(get_current_user)) -> User:
             status_code=status.HTTP_403_FORBIDDEN, detail="Email not verified"
         )
     return user
+
+
+def require_roles(*roles: UserRole):
+    async def dependency(user: User = Depends(require_verified_user)) -> User:
+        if user.role not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
+            )
+        return user
+
+    return dependency

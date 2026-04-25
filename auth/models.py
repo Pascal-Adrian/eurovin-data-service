@@ -1,6 +1,13 @@
+import enum
+
 import uuid6
 from db import Base
-from sqlalchemy import Column, DateTime, String, Uuid, func
+from sqlalchemy import Column, DateTime, Enum, String, Uuid, func
+
+
+class UserRole(str, enum.Enum):
+    admin = "admin"
+    user = "user"
 
 
 class User(Base):
@@ -9,6 +16,9 @@ class User(Base):
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid6.uuid7)
     email = Column(String(255), unique=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
+    role = Column(
+        Enum(UserRole), nullable=False, default=UserRole.user, name="userrole"
+    )
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

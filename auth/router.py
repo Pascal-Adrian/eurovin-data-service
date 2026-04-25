@@ -24,7 +24,7 @@ from uuid6 import UUID
 
 from db import get_async_db
 from dependencies.rate_limiter import IPRateLimiter
-from auth.models import User
+from auth.models import User, UserRole
 from redis_client import redis_client
 from auth.schemas import (
     LoginRequest,
@@ -89,12 +89,13 @@ def _verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(_prehash(plain), hashed.encode("utf-8"))
 
 
-def _create_token(user_id) -> str:
+def _create_token(user_id, role: UserRole) -> str:
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=_settings.jwt_expire_minutes)
     header = {"alg": _settings.jwt_algorithm}
     payload = {
         "sub": str(user_id),
+        "role": role.value,
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
         "jti": secrets.token_hex(16),
@@ -153,14 +154,14 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
     )
 
 
-async def _issue_tokens(response: Response, user_id) -> str:
-    access_token = _create_token(user_id)
+async def _issue_tokens(response: Response, user: User) -> str:
+    access_token = _create_token(user.id, user.role)
     _set_auth_cookie(response, access_token)
 
     refresh_jti = secrets.token_hex(16)
-    refresh_token = _create_refresh_token(user_id, refresh_jti)
+    refresh_token = _create_refresh_token(user.id, refresh_jti)
     ttl = _settings.jwt_refresh_expire_days * 86400
-    await redis_client.setex(f"refresh_token:{refresh_jti}", ttl, str(user_id))
+    await redis_client.setex(f"refresh_token:{refresh_jti}", ttl, str(user.id))
     _set_refresh_cookie(response, refresh_token)
 
     return access_token
@@ -207,7 +208,7 @@ async def register(
         _send_verification_email_safe, user.email, verification_token
     )
 
-    token = await _issue_tokens(response, user.id)
+    token = await _issue_tokens(response, user)
     return TokenResponse(access_token=token)
 
 
@@ -358,7 +359,7 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = await _issue_tokens(response, user.id)
+    token = await _issue_tokens(response, user)
     return TokenResponse(access_token=token)
 
 
@@ -409,6 +410,6 @@ async def refresh(
         )
 
     # Rotate: issue new tokens first, then invalidate the old one
-    access_token = await _issue_tokens(response, user.id)
+    access_token = await _issue_tokens(response, user)
     await redis_client.delete(f"refresh_token:{jti}")
     return TokenResponse(access_token=access_token)

@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     refresh_rate_limit: str = "20:900"
     verify_email_rate_limit: str = "10:3600"
 
+    default_admin_email: str
+    default_admin_password_hash: str
+
     smtp_host: str
     smtp_port: int
     smtp_user: str

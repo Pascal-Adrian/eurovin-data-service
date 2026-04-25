@@ -9,6 +9,7 @@ from alembic import context
 from db import Base, get_settings
 import auth.models  # noqa: F401 — registers User with Base.metadata
 import api_tokens.models  # noqa: F401 — registers APITokenRequest with Base.metadata
+import records.models  # noqa: F401 — registers Record, RecordToken, ServiceAction, RecordServiceAction with Base.metadata
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

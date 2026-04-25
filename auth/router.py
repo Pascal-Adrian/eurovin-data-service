@@ -6,7 +6,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
-from authlib.jose import JsonWebToken
+from joserfc import jwt
+from joserfc.jwk import OctKey
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -42,7 +43,7 @@ AuthRouter = APIRouter(prefix="/auth", tags=["Auth"])
 _DUMMY_HASH = bcrypt.hashpw(b"__sentinel__", bcrypt.gensalt()).decode("utf-8")
 
 _settings = get_settings()
-_jwt = JsonWebToken([_settings.jwt_algorithm])
+_jwt_key = OctKey.import_key(_settings.jwt_secret.get_secret_value().encode())
 
 
 def _parse_rate_limit(value: str) -> tuple[int, float]:
@@ -98,9 +99,7 @@ def _create_token(user_id) -> str:
         "exp": int(expire.timestamp()),
         "jti": secrets.token_hex(16),
     }
-    return _jwt.encode(header, payload, _settings.jwt_secret.get_secret_value()).decode(
-        "utf-8"
-    )
+    return jwt.encode(header, payload, _jwt_key)
 
 
 def _create_verification_token(email: str, jti: str) -> str:
@@ -114,9 +113,7 @@ def _create_verification_token(email: str, jti: str) -> str:
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
-    return _jwt.encode(header, payload, _settings.jwt_secret.get_secret_value()).decode(
-        "utf-8"
-    )
+    return jwt.encode(header, payload, _jwt_key)
 
 
 def _set_auth_cookie(response: Response, token: str) -> None:
@@ -141,9 +138,7 @@ def _create_refresh_token(user_id, jti: str) -> str:
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
-    return _jwt.encode(header, payload, _settings.jwt_secret.get_secret_value()).decode(
-        "utf-8"
-    )
+    return jwt.encode(header, payload, _jwt_key)
 
 
 def _set_refresh_cookie(response: Response, token: str) -> None:
@@ -233,8 +228,8 @@ async def verify_email(
     response.headers["Referrer-Policy"] = "no-referrer"
 
     try:
-        claims = _jwt.decode(body.token, _settings.jwt_secret.get_secret_value())
-        claims.validate()
+        token_obj = jwt.decode(body.token, _jwt_key)
+        claims = token_obj.claims
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token"
@@ -312,8 +307,8 @@ async def logout(request: Request, response: Response) -> None:
     token = request.cookies.get("access_token")
     if token:
         try:
-            claims = _jwt.decode(token, _settings.jwt_secret.get_secret_value())
-            claims.validate()
+            token_obj = jwt.decode(token, _jwt_key)
+            claims = token_obj.claims
             jti = claims.get("jti")
             exp = claims.get("exp")
             if jti and exp:
@@ -326,8 +321,8 @@ async def logout(request: Request, response: Response) -> None:
     refresh_token = request.cookies.get("refresh_token")
     if refresh_token:
         try:
-            claims = _jwt.decode(refresh_token, _settings.jwt_secret.get_secret_value())
-            claims.validate()
+            token_obj = jwt.decode(refresh_token, _jwt_key)
+            claims = token_obj.claims
             jti = claims.get("jti")
             if jti:
                 await redis_client.delete(f"refresh_token:{jti}")
@@ -380,8 +375,8 @@ async def refresh(
         )
 
     try:
-        claims = _jwt.decode(token, _settings.jwt_secret.get_secret_value())
-        claims.validate()
+        token_obj = jwt.decode(token, _jwt_key)
+        claims = token_obj.claims
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"

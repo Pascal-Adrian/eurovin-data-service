@@ -1,4 +1,5 @@
-from authlib.jose import JsonWebToken
+from joserfc import jwt
+from joserfc.jwk import OctKey
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +11,7 @@ from redis_client import redis_client
 from settings import get_settings
 
 _settings = get_settings()
-_jwt = JsonWebToken([_settings.jwt_algorithm])
+_jwt_key = OctKey.import_key(_settings.jwt_secret.get_secret_value().encode())
 
 
 async def get_current_user(
@@ -22,8 +23,8 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated"
         )
     try:
-        claims = _jwt.decode(token, _settings.jwt_secret.get_secret_value())
-        claims.validate()
+        token_obj = jwt.decode(token, _jwt_key)
+        claims = token_obj.claims
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
@@ -38,7 +39,7 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
         )
     try:
-        user_id = UUID(claims["sub"])
+        user_id = UUID(claims.get("sub", ""))
     except (ValueError, KeyError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"

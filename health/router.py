@@ -3,7 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db import get_db, get_async_db
-from schemas.health import HealthResponse
+from health.schemas import HealthResponse
 
 HealthRouter = APIRouter(prefix="/health", tags=["Health"])
 

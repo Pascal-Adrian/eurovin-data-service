@@ -19,14 +19,13 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from db import get_async_db
-from dependencies import IPRateLimiter
-from models.auth import User
-from redis_client import redis_client
 from uuid6 import UUID
 
-from schemas.auth import (
+from db import get_async_db
+from dependencies.rate_limiter import IPRateLimiter
+from auth.models import User
+from redis_client import redis_client
+from auth.schemas import (
     LoginRequest,
     RegisterRequest,
     ResendVerificationRequest,

@@ -5,16 +5,21 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api_tokens.dependencies import get_api_key_token_request
-from api_tokens.models import APITokenRequest
+from api_keys.dependencies import get_api_key_request
+from api_keys.models import APIKeyRequest
 from db import get_async_db
-from records.models import Record, RecordServiceAction, RecordToken, ServiceAction
-from records.schemas import RecordCreate, RecordResponse, RecordSearch, ServiceActionPublicResponse
+from records.models import Record, RecordKey, RecordServiceAction, ServiceAction
+from records.schemas import (
+    RecordCreate,
+    RecordResponse,
+    RecordSearch,
+    ServiceActionPublicResponse,
+)
 
 RecordsRouter = APIRouter(
     prefix="/records",
     tags=["Records"],
-    dependencies=[Depends(get_api_key_token_request)],
+    dependencies=[Depends(get_api_key_request)],
 )
 
 
@@ -24,10 +29,12 @@ async def list_service_actions(db: AsyncSession = Depends(get_async_db)):
     return result.scalars().all()
 
 
-@RecordsRouter.post("", response_model=RecordResponse, status_code=status.HTTP_201_CREATED)
+@RecordsRouter.post(
+    "", response_model=RecordResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_record(
     body: RecordCreate,
-    token_request: APITokenRequest = Depends(get_api_key_token_request),
+    token_request: APIKeyRequest = Depends(get_api_key_request),
     db: AsyncSession = Depends(get_async_db),
 ):
     found_actions: list[ServiceAction] = []
@@ -50,7 +57,7 @@ async def create_record(
     db.add(record)
     await db.flush()
 
-    db.add(RecordToken(record_id=record.id, token_request_id=token_request.id))
+    db.add(RecordKey(record_id=record.id, key_request_id=token_request.id))
     for action in found_actions:
         db.add(RecordServiceAction(record_id=record.id, service_action_id=action.id))
 
@@ -69,9 +76,7 @@ async def search_records_by_vin(
     db: AsyncSession = Depends(get_async_db),
 ):
     records_result = await db.execute(
-        select(Record)
-        .where(Record.vin == body.vin)
-        .order_by(Record.date.desc())
+        select(Record).where(Record.vin == body.vin).order_by(Record.date.desc())
     )
     records = list(records_result.scalars().all())
 

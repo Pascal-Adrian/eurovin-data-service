@@ -4,7 +4,7 @@ from admin.router import AdminRouter
 from auth.router import AuthRouter
 from health.router import HealthRouter
 from settings import get_settings
-from api_tokens.router import APITokenRouter
+from api_keys.router import APIKeysRouter
 from records.router import RecordsRouter
 
 _settings = get_settings()
@@ -50,6 +50,6 @@ async def security_headers_middleware(request: Request, call_next):
 
 app.include_router(HealthRouter)
 app.include_router(AuthRouter)
-app.include_router(APITokenRouter)
+app.include_router(APIKeysRouter)
 app.include_router(RecordsRouter)
 app.include_router(AdminRouter)

@@ -3,10 +3,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from api_tokens.models import TokenStatus
+from api_keys.models import APIKeyStatus
 
 
-class TokenRequestCreate(BaseModel):
+class APIKeyRequestCreate(BaseModel):
     description: str | None = Field(None, max_length=500)
     expire_date: date | None = Field(None)
 
@@ -18,9 +18,9 @@ class TokenRequestCreate(BaseModel):
         return v
 
 
-class TokenRequestResponse(BaseModel):
+class APIKeyRequestResponse(BaseModel):
     id: UUID
-    status: TokenStatus
+    status: APIKeyStatus
     description: str | None
     created_at: datetime
     approved_at: datetime | None
@@ -34,13 +34,13 @@ class TokenRequestResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class AdminTokenRequestResponse(TokenRequestResponse):
+class AdminAPIKeyRequestResponse(APIKeyRequestResponse):
     user_id: UUID
     user_email: str
     reviewed_by: UUID | None
     reviewed_by_email: str | None
 
 
-class TokenRetrieveResponse(BaseModel):
-    token: str
-    warning: str = "Store this token securely. It will not be shown again."
+class APIKeyRetrieveResponse(BaseModel):
+    key: str
+    warning: str = "Store this key securely. It will not be shown again."

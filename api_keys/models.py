@@ -16,7 +16,7 @@ from sqlalchemy import (
 )
 
 
-class TokenStatus(str, enum.Enum):
+class APIKeyStatus(str, enum.Enum):
     pending = "pending"
     approved = "approved"
     rejected = "rejected"
@@ -24,14 +24,14 @@ class TokenStatus(str, enum.Enum):
     cancelled = "cancelled"
 
 
-class APITokenRequest(Base):
-    __tablename__ = "api_token_requests"
+class APIKeyRequest(Base):
+    __tablename__ = "api_key_requests"
     __table_args__ = (
         Index(
-            "uq_api_token_requests_token_hash",
-            "token_hash",
+            "uq_api_key_requests_key_hash",
+            "key_hash",
             unique=True,
-            postgresql_where=text("token_hash IS NOT NULL"),
+            postgresql_where=text("key_hash IS NOT NULL"),
         ),
     )
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid6.uuid7)
@@ -40,11 +40,11 @@ class APITokenRequest(Base):
     )
     description = Column(String(500), nullable=True)
     status = Column(
-        Enum(TokenStatus, name="tokenstatus"),
+        Enum(APIKeyStatus, name="apikeystatus"),
         nullable=False,
-        default=TokenStatus.pending,
+        default=APIKeyStatus.pending,
     )
-    token_hash = Column(String(64), nullable=True)
+    key_hash = Column(String(64), nullable=True)
     requested_expire_date = Column(Date, nullable=True)
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

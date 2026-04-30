@@ -1,18 +1,16 @@
 """initial
 
 Revision ID: d3154d0d7d29
-Revises: 
+Revises:
 Create Date: 2026-04-22 21:21:39.024833
 
 """
-from typing import Sequence, Union
 
-from alembic import op
-import sqlalchemy as sa
+from typing import Sequence, Union
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'd3154d0d7d29'
+revision: str = "d3154d0d7d29"
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from auth.dependencies import require_admin
-from api_tokens.admin_router import AdminAPITokenRouter
+from api_keys.admin_router import AdminAPIKeysRouter
 from records.admin_router import AdminRecordsRouter
 
 AdminRouter = APIRouter(
@@ -9,5 +9,5 @@ AdminRouter = APIRouter(
     dependencies=[Depends(require_admin)],
 )
 
-AdminRouter.include_router(AdminAPITokenRouter)
+AdminRouter.include_router(AdminAPIKeysRouter)
 AdminRouter.include_router(AdminRecordsRouter)

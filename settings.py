@@ -29,13 +29,13 @@ class Settings(BaseSettings):
     resend_verification_rate_limit: str = "5:86400"
     refresh_rate_limit: str = "20:900"
     verify_email_rate_limit: str = "10:3600"
-    api_token_request_rate_limit: str = "3:86400"
-    api_token_retrieve_rate_limit: str = "10:3600"
+    api_key_request_rate_limit: str = "3:86400"
+    api_key_retrieve_rate_limit: str = "10:3600"
 
     default_admin_email: str
     default_admin_password_hash: str
 
-    api_token_expire_days: int = 365
+    api_key_expire_days: int = 365
 
     smtp_host: str
     smtp_port: int
@@ -63,8 +63,8 @@ class Settings(BaseSettings):
         "resend_verification_rate_limit",
         "refresh_rate_limit",
         "verify_email_rate_limit",
-        "api_token_request_rate_limit",
-        "api_token_retrieve_rate_limit",
+        "api_key_request_rate_limit",
+        "api_key_retrieve_rate_limit",
     )
     @classmethod
     def validate_rate_limit(cls, v: str) -> str:

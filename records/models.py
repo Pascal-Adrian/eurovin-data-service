@@ -11,13 +11,13 @@ class Record(Base):
     vin = Column(String(17), nullable=False)
 
 
-class RecordToken(Base):
-    __tablename__ = "record_tokens"
+class RecordKey(Base):
+    __tablename__ = "record_keys"
 
     record_id = Column(Uuid(as_uuid=True), ForeignKey("records.id"), primary_key=True)
-    token_request_id = Column(
+    key_request_id = Column(
         Uuid(as_uuid=True),
-        ForeignKey("api_token_requests.id"),
+        ForeignKey("api_key_requests.id"),
         nullable=False,
         index=True,
     )

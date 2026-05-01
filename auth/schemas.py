@@ -1,8 +1,10 @@
+from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from auth.models import UserRole
+from business.schemas import BusinessDetailsResponse
 
 
 class RegisterRequest(BaseModel):
@@ -43,11 +45,6 @@ class ResendVerificationRequest(BaseModel):
     email: EmailStr
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-
-
 class UserResponse(BaseModel):
     id: UUID
     email: str
@@ -55,6 +52,7 @@ class UserResponse(BaseModel):
     surname: str
     role: UserRole
     is_approved: bool
+    business_details: Optional[BusinessDetailsResponse] = None
 
     model_config = {"from_attributes": True}
 

@@ -26,11 +26,12 @@ from db import get_async_db
 from dependencies.rate_limiter import IPRateLimiter
 from auth.models import User, UserRole
 from redis_client import redis_client
+from auth.dependencies import get_current_user
 from auth.schemas import (
     LoginRequest,
     RegisterRequest,
     ResendVerificationRequest,
-    TokenResponse,
+    UserResponse,
     VerifyEmailRequest,
 )
 from services.mail import send_verification_email
@@ -154,7 +155,7 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
     )
 
 
-async def _issue_tokens(response: Response, user: User) -> str:
+async def _issue_tokens(response: Response, user: User) -> None:
     access_token = _create_token(user.id, user.role)
     _set_auth_cookie(response, access_token)
 
@@ -164,12 +165,10 @@ async def _issue_tokens(response: Response, user: User) -> str:
     await redis_client.setex(f"refresh_token:{refresh_jti}", ttl, str(user.id))
     _set_refresh_cookie(response, refresh_token)
 
-    return access_token
-
 
 @AuthRouter.post(
     "/register",
-    response_model=TokenResponse,
+    response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(_register_limiter)],
 )
@@ -210,8 +209,8 @@ async def register(
         _send_verification_email_safe, user.email, verification_token
     )
 
-    token = await _issue_tokens(response, user)
-    return TokenResponse(access_token=token)
+    await _issue_tokens(response, user)
+    return UserResponse.model_validate(user)
 
 
 async def _send_verification_email_safe(email: str, token: str) -> None:
@@ -337,7 +336,9 @@ async def logout(request: Request, response: Response) -> None:
 
 
 @AuthRouter.post(
-    "/login", response_model=TokenResponse, dependencies=[Depends(_login_limiter)]
+    "/login",
+    response_model=UserResponse,
+    dependencies=[Depends(_login_limiter)],
 )
 async def login(
     body: LoginRequest, response: Response, db: AsyncSession = Depends(get_async_db)
@@ -361,12 +362,14 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = await _issue_tokens(response, user)
-    return TokenResponse(access_token=token)
+    await _issue_tokens(response, user)
+    return UserResponse.model_validate(user)
 
 
 @AuthRouter.post(
-    "/refresh", response_model=TokenResponse, dependencies=[Depends(_refresh_limiter)]
+    "/refresh",
+    response_model=UserResponse,
+    dependencies=[Depends(_refresh_limiter)],
 )
 async def refresh(
     request: Request, response: Response, db: AsyncSession = Depends(get_async_db)
@@ -412,6 +415,11 @@ async def refresh(
         )
 
     # Rotate: issue new tokens first, then invalidate the old one
-    access_token = await _issue_tokens(response, user)
+    await _issue_tokens(response, user)
     await redis_client.delete(f"refresh_token:{jti}")
-    return TokenResponse(access_token=access_token)
+    return UserResponse.model_validate(user)
+
+
+@AuthRouter.get("/me", response_model=UserResponse)
+async def me(current_user: User = Depends(get_current_user)) -> UserResponse:
+    return UserResponse.model_validate(current_user)

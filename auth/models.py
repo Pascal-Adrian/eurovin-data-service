@@ -3,6 +3,7 @@ import enum
 import uuid6
 from db import Base
 from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, String, Uuid, func
+from sqlalchemy.orm import relationship
 
 
 class UserRole(str, enum.Enum):
@@ -39,3 +40,7 @@ class User(Base):
     rejected_at = Column(DateTime(timezone=True), nullable=True)
     rejection_reason = Column(String(500), nullable=True)
     rejected_by = Column(Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True)
+
+    business_details = relationship(
+        "BusinessDetails", foreign_keys="BusinessDetails.user_id", uselist=False, lazy="selectin"
+    )

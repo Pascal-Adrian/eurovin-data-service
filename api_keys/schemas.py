@@ -7,8 +7,7 @@ from api_keys.models import APIKeyStatus
 from auth.schemas import UserResponse
 
 
-class APIKeyRequestCreate(BaseModel):
-    description: str | None = Field(None, max_length=500)
+class APIKeyCreate(BaseModel):
     expire_date: date | None = Field(None)
 
     @field_validator("expire_date")
@@ -19,27 +18,23 @@ class APIKeyRequestCreate(BaseModel):
         return v
 
 
-class APIKeyRequestResponse(BaseModel):
+class APIKeyResponse(BaseModel):
     id: UUID
     status: APIKeyStatus
-    description: str | None
+    requested_expire_date: date | None
     created_at: datetime
-    approved_at: datetime | None
-    rejected_at: datetime | None
-    retrieved_at: datetime | None
     expires_at: datetime | None
     cancelled_at: datetime | None
     revoked_at: datetime | None
-    requested_expire_date: date | None
 
     model_config = {"from_attributes": True}
 
 
-class AdminAPIKeyRequestResponse(APIKeyRequestResponse):
+class AdminAPIKeyResponse(APIKeyResponse):
     user: UserResponse
     reviewer: UserResponse | None
 
 
-class APIKeyRetrieveResponse(BaseModel):
+class APIKeyCreateResponse(APIKeyResponse):
     key: str
     warning: str = "Store this key securely. It will not be shown again."

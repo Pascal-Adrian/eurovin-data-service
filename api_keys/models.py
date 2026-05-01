@@ -17,11 +17,9 @@ from sqlalchemy import (
 
 
 class APIKeyStatus(str, enum.Enum):
-    pending = "pending"
-    approved = "approved"
-    rejected = "rejected"
-    revoked = "revoked"
+    active = "active"
     cancelled = "cancelled"
+    revoked = "revoked"
 
 
 class APIKeyRequest(Base):
@@ -38,20 +36,16 @@ class APIKeyRequest(Base):
     user_id = Column(
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
     )
-    description = Column(String(500), nullable=True)
     status = Column(
         Enum(APIKeyStatus, name="apikeystatus"),
         nullable=False,
-        default=APIKeyStatus.pending,
+        default=APIKeyStatus.active,
     )
     key_hash = Column(String(64), nullable=True)
     requested_expire_date = Column(Date, nullable=True)
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    approved_at = Column(DateTime(timezone=True), nullable=True)
-    rejected_at = Column(DateTime(timezone=True), nullable=True)
-    retrieved_at = Column(DateTime(timezone=True), nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=True)
     cancelled_at = Column(DateTime(timezone=True), nullable=True)
     revoked_at = Column(DateTime(timezone=True), nullable=True)

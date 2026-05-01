@@ -13,11 +13,7 @@ from db import get_async_db
 from dependencies.rate_limiter import RateLimiter
 from settings import get_settings
 from api_keys.models import APIKeyRequest, APIKeyStatus
-from api_keys.schemas import (
-    APIKeyRequestCreate,
-    APIKeyRequestResponse,
-    APIKeyRetrieveResponse,
-)
+from api_keys.schemas import APIKeyCreate, APIKeyResponse, APIKeyCreateResponse
 
 _settings = get_settings()
 
@@ -29,38 +25,59 @@ def _make_limiter(setting_value: str, name: str) -> RateLimiter:
 
 APIKeysRouter = APIRouter(prefix="/keys", tags=["API Keys"])
 
-_request_limiter = _make_limiter(
-    _settings.api_key_request_rate_limit, "api_key_request"
-)
-_retrieve_limiter = _make_limiter(
-    _settings.api_key_retrieve_rate_limit, "api_key_retrieve"
-)
+_create_limiter = _make_limiter(_settings.api_key_request_rate_limit, "api_key_create")
 
 
 @APIKeysRouter.post(
-    "/request",
-    response_model=APIKeyRequestResponse,
+    "",
+    response_model=APIKeyCreateResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(_request_limiter)],
+    dependencies=[Depends(_create_limiter)],
 )
-async def request_key(
-    body: APIKeyRequestCreate,
+async def create_key(
+    body: APIKeyCreate,
     current_user: User = Depends(require_verified_user),
     db: AsyncSession = Depends(get_async_db),
 ):
-    key_request = APIKeyRequest(
-        user_id=current_user.id,
-        description=body.description,
-        requested_expire_date=body.expire_date,
+    existing = await db.execute(
+        select(APIKeyRequest).where(
+            APIKeyRequest.user_id == current_user.id,
+            APIKeyRequest.status == APIKeyStatus.active,
+        )
     )
-    db.add(key_request)
+    if existing.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You already have an active key. Cancel it before creating a new one.",
+        )
+
+    now = datetime.now(timezone.utc)
+    raw_key = f"evk_{secrets.token_urlsafe(32)}"
+    key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
+
+    if body.expire_date is not None:
+        expires_at = datetime.combine(
+            body.expire_date, time.min, tzinfo=timezone.utc
+        ) + timedelta(days=1)
+    else:
+        expires_at = now + timedelta(days=_settings.api_key_expire_days)
+
+    key_record = APIKeyRequest(
+        user_id=current_user.id,
+        key_hash=key_hash,
+        requested_expire_date=body.expire_date,
+        expires_at=expires_at,
+    )
+    db.add(key_record)
     await db.commit()
-    await db.refresh(key_request)
-    return key_request
+    await db.refresh(key_record)
+
+    response_data = APIKeyResponse.model_validate(key_record).model_dump()
+    return APIKeyCreateResponse(**response_data, key=raw_key)
 
 
-@APIKeysRouter.get("", response_model=list[APIKeyRequestResponse])
-async def list_my_requests(
+@APIKeysRouter.get("", response_model=list[APIKeyResponse])
+async def list_my_keys(
     current_user: User = Depends(require_verified_user),
     db: AsyncSession = Depends(get_async_db),
 ):
@@ -72,87 +89,36 @@ async def list_my_requests(
     return result.scalars().all()
 
 
-@APIKeysRouter.post(
-    "/{request_id}/retrieve",
-    response_model=APIKeyRetrieveResponse,
-    dependencies=[Depends(_retrieve_limiter)],
-)
-async def retrieve_key(
-    request_id: UUID,
+@APIKeysRouter.post("/{key_id}/cancel", response_model=APIKeyResponse)
+async def cancel_key(
+    key_id: UUID,
     current_user: User = Depends(require_verified_user),
     db: AsyncSession = Depends(get_async_db),
 ):
     result = await db.execute(
         select(APIKeyRequest)
         .where(
-            APIKeyRequest.id == request_id,
+            APIKeyRequest.id == key_id,
             APIKeyRequest.user_id == current_user.id,
         )
         .with_for_update()
     )
-    key_request = result.scalar_one_or_none()
+    key_record = result.scalar_one_or_none()
 
-    if key_request is None:
+    if key_record is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Key request not found",
+            detail="Key not found",
         )
-    if key_request.status != APIKeyStatus.approved:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Key request is not approved",
-        )
-    if key_request.retrieved_at is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Key has already been retrieved",
-        )
-
-    now = datetime.now(timezone.utc)
-    key = f"evt_{secrets.token_urlsafe(32)}"
-    key_request.key_hash = hashlib.sha256(key.encode()).hexdigest()
-    key_request.retrieved_at = now
-    if key_request.requested_expire_date is not None:
-        key_request.expires_at = datetime.combine(
-            key_request.requested_expire_date, time.min, tzinfo=timezone.utc
-        ) + timedelta(days=1)
-    else:
-        key_request.expires_at = now + timedelta(days=_settings.api_key_expire_days)
-    await db.commit()
-
-    return APIKeyRetrieveResponse(key=key)
-
-
-@APIKeysRouter.post("/{request_id}/cancel", response_model=APIKeyRequestResponse)
-async def cancel_key_request(
-    request_id: UUID,
-    current_user: User = Depends(require_verified_user),
-    db: AsyncSession = Depends(get_async_db),
-):
-    result = await db.execute(
-        select(APIKeyRequest)
-        .where(
-            APIKeyRequest.id == request_id,
-            APIKeyRequest.user_id == current_user.id,
-        )
-        .with_for_update()
-    )
-    key_request = result.scalar_one_or_none()
-
-    if key_request is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Key request not found",
-        )
-    if key_request.status not in (APIKeyStatus.pending, APIKeyStatus.approved):
+    if key_record.status != APIKeyStatus.active:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Key request cannot be cancelled (status: {key_request.status.value})",
+            detail=f"Key cannot be cancelled (status: {key_record.status.value})",
         )
 
-    key_request.status = APIKeyStatus.cancelled
-    key_request.key_hash = None
-    key_request.cancelled_at = datetime.now(timezone.utc)
+    key_record.status = APIKeyStatus.cancelled
+    key_record.key_hash = None
+    key_record.cancelled_at = datetime.now(timezone.utc)
     await db.commit()
-    await db.refresh(key_request)
-    return key_request
+    await db.refresh(key_record)
+    return key_record

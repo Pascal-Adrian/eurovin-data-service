@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.dependencies import require_roles
-from auth.models import User, UserRole
+from auth.dependencies import require_verified_user
+from auth.models import User
 from business.models import BusinessDetails
 from business.schemas import BusinessDetailsCreate, BusinessDetailsResponse
 from db import get_async_db
@@ -18,7 +18,7 @@ BusinessRouter = APIRouter(prefix="/business", tags=["Business"])
 )
 async def create_business_details(
     body: BusinessDetailsCreate,
-    current_user: User = Depends(require_roles(UserRole.user)),
+    current_user: User = Depends(require_verified_user),
     db: AsyncSession = Depends(get_async_db),
 ):
     result = await db.execute(

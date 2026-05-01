@@ -54,5 +54,10 @@ class UserResponse(BaseModel):
     name: str
     surname: str
     role: UserRole
+    is_approved: bool
 
     model_config = {"from_attributes": True}
+
+
+class UserReject(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)

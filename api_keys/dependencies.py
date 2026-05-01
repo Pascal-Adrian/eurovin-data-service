@@ -32,6 +32,7 @@ async def get_api_key_request(
             (APIKeyRequest.expires_at.is_(None)) | (APIKeyRequest.expires_at > now),
             User.deleted_at.is_(None),
             User.email_verified_at.is_not(None),
+            User.is_approved.is_(True),
         )
     )
     key_request = result.scalar_one_or_none()
@@ -59,6 +60,7 @@ async def get_api_key_user(
             (APIKeyRequest.expires_at.is_(None)) | (APIKeyRequest.expires_at > now),
             User.deleted_at.is_(None),
             User.email_verified_at.is_not(None),
+            User.is_approved.is_(True),
         )
     )
     user = result.scalar_one_or_none()

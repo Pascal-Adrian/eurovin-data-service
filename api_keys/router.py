@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth.dependencies import require_verified_user
+from auth.dependencies import require_approved_user, require_verified_user
 from auth.models import User
 from db import get_async_db
 from dependencies.rate_limiter import RateLimiter
@@ -36,7 +36,7 @@ _create_limiter = _make_limiter(_settings.api_key_request_rate_limit, "api_key_c
 )
 async def create_key(
     body: APIKeyCreate,
-    current_user: User = Depends(require_verified_user),
+    current_user: User = Depends(require_approved_user),
     db: AsyncSession = Depends(get_async_db),
 ):
     existing = await db.execute(

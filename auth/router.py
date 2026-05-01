@@ -190,6 +190,8 @@ async def register(
     jti = secrets.token_hex(32)
     user = User(
         email=body.email,
+        name=body.name,
+        surname=body.surname,
         password_hash=_hash_password(body.password),
         verification_jti=jti,
     )

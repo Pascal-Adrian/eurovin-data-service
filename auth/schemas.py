@@ -1,8 +1,14 @@
+from uuid import UUID
+
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+
+from auth.models import UserRole
 
 
 class RegisterRequest(BaseModel):
     email: EmailStr
+    name: str = Field(min_length=1, max_length=100)
+    surname: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=8, max_length=64)
     confirm_password: str = Field(exclude=True)
 
@@ -40,3 +46,18 @@ class ResendVerificationRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class UserResponse(BaseModel):
+    id: UUID
+    email: str
+    name: str
+    surname: str
+    role: UserRole
+    is_approved: bool
+
+    model_config = {"from_attributes": True}
+
+
+class UserReject(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)

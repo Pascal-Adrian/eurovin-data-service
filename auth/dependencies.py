@@ -63,8 +63,20 @@ async def require_verified_user(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+async def require_approved_user(user: User = Depends(require_verified_user)) -> User:
+    if not user.is_approved:
+        if user.rejected_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Account rejected"
+            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Account pending approval"
+        )
+    return user
+
+
 def require_roles(*roles: UserRole):
-    async def dependency(user: User = Depends(require_verified_user)) -> User:
+    async def dependency(user: User = Depends(require_approved_user)) -> User:
         if user.role not in roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"

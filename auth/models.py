@@ -2,7 +2,7 @@ import enum
 
 import uuid6
 from db import Base
-from sqlalchemy import Column, DateTime, Enum, String, Uuid, func
+from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, String, Uuid, func
 
 
 class UserRole(str, enum.Enum):
@@ -15,6 +15,8 @@ class User(Base):
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid6.uuid7)
     email = Column(String(255), unique=True, nullable=False)
+    name = Column(String(100), nullable=False, server_default="")
+    surname = Column(String(100), nullable=False, server_default="")
     password_hash = Column(String(255), nullable=False)
     role = Column(
         Enum(UserRole, name="userrole"), nullable=False, default=UserRole.user
@@ -31,3 +33,9 @@ class User(Base):
     deleted_at = Column(DateTime(timezone=True), nullable=True)
     email_verified_at = Column(DateTime(timezone=True), nullable=True)
     verification_jti = Column(String(64), nullable=True)
+    is_approved = Column(Boolean, nullable=False, default=False)
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    approved_by = Column(Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    rejected_at = Column(DateTime(timezone=True), nullable=True)
+    rejection_reason = Column(String(500), nullable=True)
+    rejected_by = Column(Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True)

@@ -28,11 +28,11 @@ async def get_api_key_request(
         .join(User, User.id == APIKeyRequest.user_id)
         .where(
             APIKeyRequest.key_hash == key_hash,
-            APIKeyRequest.status == APIKeyStatus.approved,
-            APIKeyRequest.retrieved_at.is_not(None),
+            APIKeyRequest.status == APIKeyStatus.active,
             (APIKeyRequest.expires_at.is_(None)) | (APIKeyRequest.expires_at > now),
             User.deleted_at.is_(None),
             User.email_verified_at.is_not(None),
+            User.is_approved.is_(True),
         )
     )
     key_request = result.scalar_one_or_none()
@@ -56,11 +56,11 @@ async def get_api_key_user(
         .join(APIKeyRequest, APIKeyRequest.user_id == User.id)
         .where(
             APIKeyRequest.key_hash == key_hash,
-            APIKeyRequest.status == APIKeyStatus.approved,
-            APIKeyRequest.retrieved_at.is_not(None),
+            APIKeyRequest.status == APIKeyStatus.active,
             (APIKeyRequest.expires_at.is_(None)) | (APIKeyRequest.expires_at > now),
             User.deleted_at.is_(None),
             User.email_verified_at.is_not(None),
+            User.is_approved.is_(True),
         )
     )
     user = result.scalar_one_or_none()

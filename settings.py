@@ -34,6 +34,8 @@ class Settings(BaseSettings):
 
     default_admin_email: str
     default_admin_password_hash: str
+    default_admin_name: str
+    default_admin_surname: str
 
     api_key_expire_days: int = 365
 

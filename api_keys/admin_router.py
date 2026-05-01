@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import require_admin
 from auth.models import User
+from auth.schemas import UserResponse
 from db import get_async_db
 from api_keys.models import APIKeyRequest, APIKeyStatus
 from api_keys.schemas import AdminAPIKeyRequestResponse
@@ -18,15 +19,15 @@ _ReviewerUser = aliased(User)
 
 
 def _build_response(
-    key_req: APIKeyRequest, user_email: str, reviewed_by_email: str | None = None
+    key_req: APIKeyRequest, user: User, reviewer: User | None = None
 ) -> AdminAPIKeyRequestResponse:
     data = {
         field: getattr(key_req, field)
         for field in AdminAPIKeyRequestResponse.model_fields
         if hasattr(key_req, field)
     }
-    data["user_email"] = user_email
-    data["reviewed_by_email"] = reviewed_by_email
+    data["user"] = UserResponse.model_validate(user)
+    data["reviewer"] = UserResponse.model_validate(reviewer) if reviewer else None
     return AdminAPIKeyRequestResponse.model_validate(data)
 
 
@@ -38,7 +39,7 @@ async def list_key_requests(
     db: AsyncSession = Depends(get_async_db),
 ):
     query = (
-        select(APIKeyRequest, User.email, _ReviewerUser.email)
+        select(APIKeyRequest, User, _ReviewerUser)
         .join(User, APIKeyRequest.user_id == User.id)
         .outerjoin(_ReviewerUser, APIKeyRequest.reviewed_by == _ReviewerUser.id)
         .order_by(APIKeyRequest.created_at.desc())
@@ -50,8 +51,8 @@ async def list_key_requests(
 
     result = await db.execute(query)
     return [
-        _build_response(key_req, email, reviewer_email)
-        for key_req, email, reviewer_email in result.all()
+        _build_response(key_req, user, reviewer)
+        for key_req, user, reviewer in result.all()
     ]
 
 
@@ -61,7 +62,7 @@ async def get_key_request(
     db: AsyncSession = Depends(get_async_db),
 ):
     result = await db.execute(
-        select(APIKeyRequest, User.email, _ReviewerUser.email)
+        select(APIKeyRequest, User, _ReviewerUser)
         .join(User, APIKeyRequest.user_id == User.id)
         .outerjoin(_ReviewerUser, APIKeyRequest.reviewed_by == _ReviewerUser.id)
         .where(APIKeyRequest.id == request_id)
@@ -84,7 +85,7 @@ async def approve_key_request(
     db: AsyncSession = Depends(get_async_db),
 ):
     result = await db.execute(
-        select(APIKeyRequest, User.email)
+        select(APIKeyRequest, User)
         .join(User, APIKeyRequest.user_id == User.id)
         .where(APIKeyRequest.id == request_id)
         .with_for_update(of=APIKeyRequest)
@@ -95,7 +96,7 @@ async def approve_key_request(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Key request not found",
         )
-    key_req, user_email = row
+    key_req, user = row
     if key_req.status != APIKeyStatus.pending:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -107,7 +108,7 @@ async def approve_key_request(
     key_req.reviewed_by = current_admin.id
     await db.commit()
     await db.refresh(key_req)
-    return _build_response(key_req, user_email, current_admin.email)
+    return _build_response(key_req, user, current_admin)
 
 
 @AdminAPIKeysRouter.post(
@@ -119,7 +120,7 @@ async def reject_key_request(
     db: AsyncSession = Depends(get_async_db),
 ):
     result = await db.execute(
-        select(APIKeyRequest, User.email)
+        select(APIKeyRequest, User)
         .join(User, APIKeyRequest.user_id == User.id)
         .where(APIKeyRequest.id == request_id)
         .with_for_update(of=APIKeyRequest)
@@ -130,7 +131,7 @@ async def reject_key_request(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Key request not found",
         )
-    key_req, user_email = row
+    key_req, user = row
     if key_req.status != APIKeyStatus.pending:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -142,7 +143,7 @@ async def reject_key_request(
     key_req.reviewed_by = current_admin.id
     await db.commit()
     await db.refresh(key_req)
-    return _build_response(key_req, user_email, current_admin.email)
+    return _build_response(key_req, user, current_admin)
 
 
 @AdminAPIKeysRouter.post(
@@ -154,7 +155,7 @@ async def revoke_key_request(
     db: AsyncSession = Depends(get_async_db),
 ):
     result = await db.execute(
-        select(APIKeyRequest, User.email)
+        select(APIKeyRequest, User)
         .join(User, APIKeyRequest.user_id == User.id)
         .where(APIKeyRequest.id == request_id)
         .with_for_update(of=APIKeyRequest)
@@ -165,7 +166,7 @@ async def revoke_key_request(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Key request not found",
         )
-    key_req, user_email = row
+    key_req, user = row
     if key_req.status != APIKeyStatus.approved:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -178,4 +179,4 @@ async def revoke_key_request(
     key_req.reviewed_by = current_admin.id
     await db.commit()
     await db.refresh(key_req)
-    return _build_response(key_req, user_email, current_admin.email)
+    return _build_response(key_req, user, current_admin)

@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from api_keys.models import APIKeyStatus
+from auth.schemas import UserResponse
 
 
 class APIKeyRequestCreate(BaseModel):
@@ -35,10 +36,8 @@ class APIKeyRequestResponse(BaseModel):
 
 
 class AdminAPIKeyRequestResponse(APIKeyRequestResponse):
-    user_id: UUID
-    user_email: str
-    reviewed_by: UUID | None
-    reviewed_by_email: str | None
+    user: UserResponse
+    reviewer: UserResponse | None
 
 
 class APIKeyRetrieveResponse(BaseModel):

@@ -15,6 +15,8 @@ class User(Base):
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid6.uuid7)
     email = Column(String(255), unique=True, nullable=False)
+    name = Column(String(100), nullable=False, server_default="")
+    surname = Column(String(100), nullable=False, server_default="")
     password_hash = Column(String(255), nullable=False)
     role = Column(
         Enum(UserRole, name="userrole"), nullable=False, default=UserRole.user

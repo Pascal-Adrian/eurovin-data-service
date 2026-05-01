@@ -8,8 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.dependencies import require_admin
 from auth.models import User
 from auth.schemas import UserReject, UserResponse
-from business.models import BusinessDetails
-from business.schemas import BusinessDetailsResponse
 from db import get_async_db
 from api_keys.models import APIKeyRequest, APIKeyStatus
 
@@ -21,7 +19,6 @@ class AdminUserResponse(UserResponse):
     approved_at: datetime | None
     rejected_at: datetime | None
     rejection_reason: str | None
-    business_details: BusinessDetailsResponse | None = None
 
 
 async def _get_user_or_404(user_id: UUID, db: AsyncSession) -> User:
@@ -32,24 +29,6 @@ async def _get_user_or_404(user_id: UUID, db: AsyncSession) -> User:
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return user
-
-
-async def _build_response(user: User, db: AsyncSession) -> AdminUserResponse:
-    bd_result = await db.execute(
-        select(BusinessDetails).where(BusinessDetails.user_id == user.id)
-    )
-    business_details = bd_result.scalar_one_or_none()
-    data = {
-        field: getattr(user, field)
-        for field in AdminUserResponse.model_fields
-        if hasattr(user, field)
-    }
-    data["business_details"] = (
-        BusinessDetailsResponse.model_validate(business_details)
-        if business_details
-        else None
-    )
-    return AdminUserResponse.model_validate(data)
 
 
 @AdminUsersRouter.get("", response_model=list[AdminUserResponse])
@@ -71,7 +50,7 @@ async def list_users(
 
     result = await db.execute(query)
     users = result.scalars().all()
-    return [await _build_response(u, db) for u in users]
+    return [AdminUserResponse.model_validate(u) for u in users]
 
 
 @AdminUsersRouter.post("/{user_id}/approve", response_model=AdminUserResponse)
@@ -82,10 +61,7 @@ async def approve_user(
 ):
     user = await _get_user_or_404(user_id, db)
 
-    bd_result = await db.execute(
-        select(BusinessDetails).where(BusinessDetails.user_id == user.id)
-    )
-    if bd_result.scalar_one_or_none() is None:
+    if user.business_details is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="User has not submitted business details",
@@ -108,7 +84,7 @@ async def approve_user(
     user.approved_by = current_admin.id
     await db.commit()
     await db.refresh(user)
-    return await _build_response(user, db)
+    return AdminUserResponse.model_validate(user)
 
 
 @AdminUsersRouter.post("/{user_id}/reject", response_model=AdminUserResponse)
@@ -147,4 +123,4 @@ async def reject_user(
 
     await db.commit()
     await db.refresh(user)
-    return await _build_response(user, db)
+    return AdminUserResponse.model_validate(user)

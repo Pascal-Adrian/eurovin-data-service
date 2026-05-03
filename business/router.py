@@ -5,7 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.dependencies import require_verified_user
 from auth.models import User
 from business.models import BusinessDetails
-from business.schemas import BusinessDetailsCreate, BusinessDetailsResponse
+from business.schemas import (
+    BusinessDetailsCreate,
+    BusinessDetailsResponse,
+)
 from db import get_async_db
 
 BusinessRouter = APIRouter(prefix="/business", tags=["Business"])

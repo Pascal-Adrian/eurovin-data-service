@@ -7,6 +7,7 @@ from health.router import HealthRouter
 from settings import get_settings
 from api_keys.router import APIKeysRouter
 from records.router import RecordsRouter
+from records.docs_router import RecordsDocsRouter
 
 _settings = get_settings()
 
@@ -21,7 +22,7 @@ app.add_middleware(
 )
 
 
-_DOCS_PATHS = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+_DOCS_PATHS = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect", "/records/docs", "/records/openapi.json"}
 _SWAGGER_CSP = (
     "default-src 'none'; "
     "script-src 'self' cdn.jsdelivr.net 'unsafe-inline'; "
@@ -54,4 +55,5 @@ app.include_router(AuthRouter)
 app.include_router(BusinessRouter)
 app.include_router(APIKeysRouter)
 app.include_router(RecordsRouter)
+app.include_router(RecordsDocsRouter)
 app.include_router(AdminRouter)

@@ -168,13 +168,11 @@ async def _issue_tokens(response: Response, user: User) -> None:
 
 @AuthRouter.post(
     "/register",
-    response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(_register_limiter)],
 )
 async def register(
     body: RegisterRequest,
-    response: Response,
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_async_db),
 ):
@@ -209,8 +207,7 @@ async def register(
         _send_verification_email_safe, user.email, verification_token
     )
 
-    await _issue_tokens(response, user)
-    return UserResponse.model_validate(user)
+    return {"message": "Registration successful. Please check your email to verify your account."}
 
 
 async def _send_verification_email_safe(email: str, token: str) -> None:
@@ -220,7 +217,11 @@ async def _send_verification_email_safe(email: str, token: str) -> None:
         logger.exception("Failed to send verification email to %s", email)
 
 
-@AuthRouter.post("/verify-email", dependencies=[Depends(_verify_email_limiter)])
+@AuthRouter.post(
+    "/verify-email",
+    response_model=UserResponse,
+    dependencies=[Depends(_verify_email_limiter)],
+)
 async def verify_email(
     body: VerifyEmailRequest,
     response: Response,
@@ -266,7 +267,9 @@ async def verify_email(
     user.email_verified_at = datetime.now(timezone.utc)
     user.verification_jti = None
     await db.commit()
-    return {"message": "Email verified successfully"}
+    await db.refresh(user)
+    await _issue_tokens(response, user)
+    return UserResponse.model_validate(user)
 
 
 @AuthRouter.post(

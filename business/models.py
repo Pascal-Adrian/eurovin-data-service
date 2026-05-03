@@ -1,4 +1,3 @@
-import uuid6
 from db import Base
 from sqlalchemy import Column, DateTime, ForeignKey, String, Uuid, func
 

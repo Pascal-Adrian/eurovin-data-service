@@ -39,6 +39,7 @@ def _validate_vin(v: str) -> str:
 class RecordCreate(BaseModel):
     date: date
     vin: str = Field(..., min_length=17, max_length=17)
+    mileage: int | None = Field(None, ge=0)
     service_action_codes: list[int] = []
 
     @field_validator("vin")
@@ -59,4 +60,5 @@ class RecordSearch(BaseModel):
 class RecordResponse(BaseModel):
     date: date
     vin: str
+    mileage: int | None
     service_action_codes: list[int]

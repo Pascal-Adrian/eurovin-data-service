@@ -9,6 +9,7 @@ class Record(Base):
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid6.uuid7)
     date = Column(Date, nullable=False)
     vin = Column(String(17), nullable=False)
+    mileage = Column(Integer, nullable=True)
 
 
 class RecordKey(Base):

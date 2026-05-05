@@ -53,7 +53,7 @@ async def create_record(
                 detail=f"Unknown service action codes: {sorted(missing)}",
             )
 
-    record = Record(date=body.date, vin=body.vin)
+    record = Record(date=body.date, vin=body.vin, mileage=body.mileage)
     db.add(record)
     await db.flush()
 
@@ -66,6 +66,7 @@ async def create_record(
     return RecordResponse(
         date=record.date,
         vin=record.vin,
+        mileage=record.mileage,
         service_action_codes=sorted(a.code for a in found_actions),
     )
 
@@ -97,6 +98,7 @@ async def search_records_by_vin(
         RecordResponse(
             date=r.date,
             vin=r.vin,
+            mileage=r.mileage,
             service_action_codes=sorted(actions_by_record[r.id]),
         )
         for r in records
